@@ -1,0 +1,15 @@
+
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.pages.bravecutsv1.twa",
+      "sha256_cert_fingerprints": [
+        "5E:4C:EE:6E:EA:E7:58:07:52:6B:CB:AD:3E:0E:A8:0B:BD:47:94:B7:91:2A:93:FC:F4:D4:98:94:C5:9C:E6:12"
+      ]
+    }
+  }
+]
