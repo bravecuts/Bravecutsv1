@@ -1,29 +1,23 @@
+
 {
   "background_color": "#ffffff",
   "dir": "ltr",
   "display": "standalone",
-  "name": "bravecuts",
+  "name": "Bravecuts",
   "orientation": "any",
   "scope": "/",
-  "short_name": "bravecuts",
+  "short_name": "Bravecuts",
   "start_url": "/",
   "theme_color": "#000000",
   "icons": [
     {
       "src": "https://bravecutsv1.pages.dev/favicon.ico",
       "type": "image/x-icon",
-      "isSquare": false,
-      "isPng": false,
-      "isWebp": false,
-      "isJpg": false,
-      "width": 0,
-      "is512x512": false,
-      "is256x256": false,
-      "is192x192": false
+      "sizes": "any"
     }
   ],
   "id": "/",
-  "description": "Aplikasi manajemen operasional dan keuangan bravecuts",
+  "description": "Aplikasi manajemen operasional dan keuangan Bravecuts",
   "lang": "id",
   "categories": [
     "business"
