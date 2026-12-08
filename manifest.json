@@ -2,10 +2,10 @@
   "background_color": "#ffffff",
   "dir": "ltr",
   "display": "standalone",
-  "name": "bravecuts_",
+  "name": "bravecuts",
   "orientation": "any",
   "scope": "/",
-  "short_name": "bravecuts_",
+  "short_name": "bravecuts",
   "start_url": "/",
   "theme_color": "#000000",
   "icons": [
