@@ -307,8 +307,8 @@ const kT=()=>Object.keys(K.it).reduce((a,k)=>a+K.it[k]*price(k),0)+(+K.amt||0);
 const tileHTML=(k,l)=>{const n=K.it[k]||0;return `<button class="svt ${n?"on":""}" style="width:100%" onclick="kAdd('${k}',1)">${n?`<em>${n}</em>`:""}<b style="font-weight:600">${esc(l)}</b><span>${rp(price(k))}</span></button>${n?`<button class="mn" onclick="kAdd('${k}',-1)" aria-label="Kurangi">−</button>`:""}`};
 const kBarIn=n=>`<div><span class="mu">${n} item</span><b id="ktot">${rp(kT())}</b></div><button class="p" onclick="kPay()" ${n&&!K.saving?"":"disabled"}>Bayar ›</button>`;
 const kBarUpd=()=>{const b=document.getElementById("kbar");if(b)b.innerHTML=kBarIn(kCount())};
-const kSheetUpd=()=>{const e=document.getElementById("ksheet");if(e)e.innerHTML=K.pay?paySheet():"";else render();kBarUpd()};
-const kEmp=id=>{K.emp=id;document.querySelectorAll(".pos .chip").forEach(c=>c.classList.toggle("on",c.dataset.e===id))};
+const kSheetUpd=()=>{const e=document.getElementById("ksheet");if(e)e.innerHTML=K.pay?paySheet():"";else render();kBarUpd();if(!K.pay&&renderPending){renderPending=false;sched()}};
+ const kEmp=id=>{K.emp=id;document.querySelectorAll(".pos .chip").forEach(c=>c.classList.toggle("on",c.dataset.e===id))};
 const kAdd=(k,n)=>{K.it[k]=Math.max(0,(K.it[k]||0)+n);const w=document.getElementById("kt_"+k),x=SV.find(z=>z[0]===k);if(w&&x){w.innerHTML=tileHTML(k,x[1]);kBarUpd()}else render()};
 const kUp=()=>{const e=$("ktot");if(e)e.textContent=rp(kT())};
 let kTab="k",kHist=false;
@@ -521,7 +521,7 @@ const isRead=a=>!!readSet()[akey(a)];
 const unreadCount=()=>alerts().filter(a=>!isRead(a)).length;
 function markRead(k,srId){const r=readSet(),n=td();Object.keys(r).forEach(x=>{if(dif(r[x])<-3)delete r[x]});r[k]=n;memRead[k]=n;try{localStorage.setItem("bc_read",JSON.stringify(r))}catch(e){}if(srId)upd("stockreports",srId,{done:true});kSheetUpd()}
 function markAllRead(){const r=readSet(),n=td();alerts().forEach(a=>{r[akey(a)]=n;memRead[akey(a)]=n});try{localStorage.setItem("bc_read",JSON.stringify(r))}catch(e){}alerts().filter(a=>a.sr).forEach(a=>upd("stockreports",a.id,{done:true}));kSheetUpd()}
-let tabAt=0,lastTouch=0;document.addEventListener("pointerdown",()=>{lastTouch=Date.now()},true);document.addEventListener("focusout",()=>setTimeout(()=>{if(typeof sched==="function")sched()},250));
+let tabAt=0,lastTouch=0,renderPending=false;document.addEventListener("pointerdown",()=>{lastTouch=Date.now()},true);document.addEventListener("focusout",()=>setTimeout(()=>{if(typeof sched==="function")sched()},250));
 const workedIn=(emp,m)=>S.reports.some(r=>r.emp===emp&&r.date.startsWith(m)&&cnt(r)>0)||S.att.some(a=>a.emp===emp&&a.date.startsWith(m)&&a.st==="hadir");
 const schemeFor=(x,m)=>{const h=(x.sh||[]).filter(e=>m<e.u).sort((a,b)=>a.u.localeCompare(b.u))[0];return h?h:x};
 const distM=(a,b,c,d)=>{const t=Math.PI/180,x=Math.sin((c-a)*t/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin((d-b)*t/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
@@ -532,7 +532,7 @@ async function geoCheck(){const c=cfg(),p=await getPos2(),rad=+c.grad||100;
  if(p.acc>200)return{block:1,msg:"Sinyal GPS kurang akurat (±"+Math.round(p.acc)+" m). Coba di tempat terbuka lalu ulangi."};
  const d=distM(p.lat,p.lng,c.glat,c.glng);if(d>rad)return{block:1,msg:"Kamu sekitar "+Math.round(d)+" m dari barber. Absen hanya bisa dalam radius "+rad+" m."};
  return{loc:{lk:"ok",lat:p.lat,lng:p.lng,dist:Math.round(d)}}}
-function sched(){clearTimeout(t);const w=Math.max(120,lastTouch+450-Date.now(),tabAt+1000-Date.now());t=setTimeout(()=>{const a=document.activeElement;if(padOn||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest("#app")&&a.type!=="file")){return sched()}render()},w)}
+function sched(){clearTimeout(t);const w=Math.max(120,lastTouch+450-Date.now(),tabAt+1000-Date.now());t=setTimeout(()=>{const a=document.activeElement;if(K.pay){renderPending=true;return}if(padOn||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest("#app")&&a.type!=="file")){return sched()}render()},w)}
 async function cloudGate(message){
  const g=$("authGate"),m=$("cloudMessage");if(m&&message)m.textContent=message;
  if(g)g.style.display="flex";
@@ -633,8 +633,7 @@ const homeV=(keys,al,an)=>{const nc=unreadCount(),A=adm(),t=td(),hr=new Date().g
  ${A?targetCard(z):""}
  <div class="sec">Menu</div><div class="tiles">${keys.map((k,i)=>`<button class="tile" style="--i:${i};--c1:${MENU[k][2]};--c2:${MENU[k][3]}" onclick="go('${k}')"><span class="ib">${ic(MENU[k][1],26)}</span><span>${MENU[k][0]}</span></button>`).join("")}</div>`};
 (function(){const el=document.getElementById("app"),d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");if(!d||!el)return;let last=null;Object.defineProperty(el,"innerHTML",{configurable:true,get(){return d.get.call(this)},set(v){if(v===last)return;last=v;d.set.call(this,v)}})})();
-function render(){memo={};try{render0()}catch(e){console.error(e);const a=document.getElementById("app");if(a)a.innerHTML='<div class="card"><b>Terjadi kendala tampilan</b><div class="mu" style="margin:6px 0 10px">Data Anda aman. Muat ulang halaman.</div><button class="p" onclick="location.reload()">Muat ulang</button></div>'}}
-function render0(){
+function render(){renderPending=false;memo={};try{render0()}catch(e){console.error(e);const a=document.getElementById("app");if(a)a.innerHTML='<div class="card"><b>Terjadi kendala tampilan</b><div class="mu" style="margin:6px 0 10px">Data Anda aman. Muat ulang halaman.</div><button class="p" onclick="location.reload()">Muat ulang</button></div>'}}
  const sy=window.scrollY;
  if(db)applyUI();
  if(!db||login()){if(db)window.scrollTo(0,sy);return}
