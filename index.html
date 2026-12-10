@@ -12,6 +12,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <title>bravecuts_</title>
+<meta name="claude:search" content="Aplikasi manajemen barbershop berbahasa Indonesia dengan kasir, pembayaran cash dan QRIS, stok barang, pengeluaran, absensi, dan rekap laporan. Tampilan bertema hijau tua untuk dipakai di ponsel. Mirip aplikasi POS atau kasir sederhana untuk usaha pangkas rambut.">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f2f4ef;--sf:#fff;--tx:#14231a;--mu:#6b7a6f;--bd:#dde3da;--ac:#17301e;--ac2:#2f6b45;--on:#fff;--yl:#eaf0e6;--wn:#b7791f}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1510;--sf:#141f18;--tx:#eef2ea;--mu:#9fb0a4;--bd:#25352b;--ac:#dfe0d0;--ac2:#7fb28f;--on:#14231a;--yl:#1a2a20;--wn:#e5b94e}}
@@ -145,7 +146,7 @@ header{display:none}
 .svt.add{align-items:center;justify-content:center;border-style:dashed;color:var(--mu)}
 #kbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--sf);border-top:1px solid var(--bd);box-shadow:0 -6px 20px rgba(0,0,0,.08)}#kbar b{font-size:22px;display:block}#kbar button.p{padding:14px 30px;font-size:16px;border-radius:14px}#kbar button:disabled{opacity:.4}
 .sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:flex;align-items:flex-end}.sheetp{width:100%;max-height:92vh;overflow:auto;background:var(--sf);border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));animation:slideUp .3s ease both}
-@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}.sheetp.still{animation:none}
 .kt2{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:6px 0 12px}.qc{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.qc button{padding:8px 12px}
 .hlr td{background:color-mix(in srgb,#f59e0b 28%,transparent)}
 button,a,input,select,label,.svt,.chip{touch-action:manipulation}*{-webkit-tap-highlight-color:transparent}
@@ -162,7 +163,7 @@ button,a,input,select,label,.svt,.chip{touch-action:manipulation}*{-webkit-tap-h
   <p id="cloudMessage" class="mu" style="margin:12px 0 0;text-align:center">Gunakan akun yang dibuat di Supabase. Jangan bagikan password.</p>
  </form>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const SUPABASE_URL = "https://crzmozyiouqrldmyakin.supabase.co";
@@ -506,9 +507,9 @@ const prDisc=()=>{try{PR.dev&&PR.dev.gatt.disconnect()}catch(e){}PR={dev:null,ch
 const setPaper=v=>cset({pw:+v});
 const kCount=()=>Object.keys(K.it).filter(k=>K.it[k]>0).length+((+K.amt)?1:0);
 const kBar=n=>`<div id="kbar">${kBarIn(n)}</div>`;
-function kPay(){K.tid=K.tid||newTid();if(R&&R.role==="emp")K.emp=R.emp;if(!K.emp)return toast("Pilih pencukur dulu");if(!kCount())return toast("Pilih layanan dulu");if(+K.amt&&!(K.ket||"").trim())return toast("Isi keterangan servis lain");K.pay=true;kSheetUpd()}
+function kPay(){K.tid=K.tid||newTid();if(R&&R.role==="emp")K.emp=R.emp;if(!K.emp)return toast("Pilih pencukur dulu");if(!kCount())return toast("Pilih layanan dulu");if(+K.amt&&!(K.ket||"").trim())return toast("Isi keterangan servis lain");K.pay=true;K.anim=true;kSheetUpd()}
 const kChg=()=>{const e=document.getElementById("kchg");if(!e)return;const t=kT(),c=+K.cash||0;e.textContent=c?(c>=t?"Kembalian "+rp(c-t):"Kurang "+rp(t-c)):""};
-function paySheet(){const t=kT();return `<div class="sheetbg" onclick="if(!K.saving){K.pay=false;kSheetUpd()}"><div class="sheetp" onclick="event.stopPropagation()"><div class="row"><b>Pembayaran</b><button class="s" ${K.saving?"disabled":""} onclick="K.pay=false;kSheetUpd()">✕</button></div><div class="kt2">${rp(t)}</div>
+function paySheet(){const t=kT(),an=K.anim;K.anim=false;return `<div class="sheetbg" onclick="if(!K.saving){K.pay=false;kSheetUpd()}"><div class="sheetp${an?"":" still"}" onclick="event.stopPropagation()"><div class="row"><b>Pembayaran</b><button class="s" ${K.saving?"disabled":""} onclick="K.pay=false;kSheetUpd()">✕</button></div><div class="kt2">${rp(t)}</div>
  <div class="two"><button class="${K.m==="cash"?"p":""}" onclick="K.m='cash';kSheetUpd()">💵 Cash</button><button class="${K.m==="qris"?"p":""}" onclick="K.m='qris';kSheetUpd()">📱 QRIS</button></div>
  ${K.m==="cash"?`<label>Uang diterima (opsional)</label><div class="qc"><button onclick="K.cash=${t};kSheetUpd()">Uang pas</button>${[20000,50000,100000].filter(v=>v>=t).map(v=>`<button onclick="K.cash=${v};kSheetUpd()">${rp(v)}</button>`).join("")}</div><input type="number" inputmode="numeric" value="${K.cash||""}" oninput="K.cash=this.value;kChg()" placeholder="Rp"><div class="mu" id="kchg" style="margin-top:6px">${+K.cash?(+K.cash>=t?"Kembalian "+rp(+K.cash-t):"Kurang "+rp(t-+K.cash)):""}</div>`:""}
  <div class="two" style="margin-top:8px"><div><label>Nama (opsional)</label><input value="${esc(K.nama)}" oninput="K.nama=this.value" placeholder="mis. Budi"></div><div><label>No. WA (opsional)</label><input inputmode="tel" value="${esc(K.wa||"")}" oninput="K.wa=this.value" placeholder="08xxxxxxxxxx"></div></div>
