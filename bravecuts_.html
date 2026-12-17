@@ -194,10 +194,13 @@ const SV0=[["potong","Potong 20rb",20000],["potong15","Potong 15rb",15000],["ker
 function buildSV(){const c=cfg(),o=c.svc,L=Array.isArray(o)&&o.length?o.map(x=>[x.k,x.l,+x.p||0,!!x.h,x.ph||[]]):SV0.map(([k,l,p])=>[k,l,c["p_"+k]??p,false,[]]);SV.length=0;SV.push(...L)}
 let db,S={};COLS.forEach(c=>S[c]=[]);
 let R=null,tab="",month=td().slice(0,7),rdate=td(),remp="",t;
-try{R=JSON.parse(localStorage.getItem("bc_role")||"null")}catch(e){}
+try{localStorage.removeItem("bc_role")}catch(e){}
 const cfg=()=>S.settings.find(x=>x.id==="main")||{};
 const price=(k,d)=>{const x=SV.find(s=>s[0]===k);if(!x)return 0;d=d||td();const h=(x[4]||[]).filter(e=>d<e.u).sort((a,b)=>a.u.localeCompare(b.u))[0];return h?h.p:x[2]};
 const adm=()=>R&&R.role==="adm";
+const ckRev=r=>SV.reduce((a,[k,l])=>(/potong|keramas|pangkas|cukur/i.test(k+" "+l)&&!/jenggot/i.test(k+" "+l))?a+((+r[k+"_q"]||0)+(+r[k+"_c"]||0))*price(k,r.date):a,0);
+const campur=(sc,id,rs,sv)=>(+sc.val||0)+(rs.filter(r=>r.emp===id).reduce((a,r)=>a+ckRev(r),0)*(+sc.pp||0)+sv.filter(z=>z.emp===id).reduce((a,z)=>a+ +z.amt,0)*(+sc.ps||0))/100;
+const pickMode=(id,v)=>{$("bp_"+id).style.display=v==="bulanan"?"none":"";$("bb_"+id).style.display=v==="persen"?"none":"";if(v==="campur"){$("epp_"+id).value=5;$("eps_"+id).value=30;if(!(+$("ev_"+id).value))$("ev_"+id).value=750000}};
 const rev=r=>SV.reduce((a,[k])=>a+((+r[k+"_q"]||0)+(+r[k+"_c"]||0))*price(k,r.date),0);
 const staff=id=>S.staff.find(s=>s.id===id);
 const inM=(arr,m)=>arr.filter(x=>(x.date||"").startsWith(m));
@@ -209,8 +212,8 @@ function statsRaw(m){
  sv.forEach(x=>{x.method==="qris"?q+=+x.amt:c+=+x.amt});
  const om=q+c,pe=ex.reduce((a,x)=>a+ +x.amt,0);
  const grossOf=id=>rs.filter(r=>r.emp===id).reduce((a,r)=>a+rev(r),0)+sv.filter(z=>z.emp===id).reduce((a,z)=>a+ +z.amt,0),oth=S.staff.filter(x=>!x.mgr).reduce((a,x)=>a+grossOf(x.id),0);
- const ov=(cfg().bh||{})[m]||{},gaji=S.staff.map(x=>{const sc=x.mgr?x:schemeFor(x,m),wk=x.mgr||workedIn(x.id,m);return{s:x,wk,v:x.mgr?(om-oth)*(+(ov.g??x.val)||0)/100:!wk?0:sc.mode==="persen"?(rs.filter(r=>r.emp===x.id).reduce((a,r)=>a+rev(r),0)*(+(sc.pp??sc.val)||0)+sv.filter(z=>z.emp===x.id).reduce((a,z)=>a+ +z.amt,0)*(+sc.ps||0))/100:(+sc.val||0)}});
- if(ov.mt==="baru"){const ot=gaji.filter(z=>!z.s.mgr),bul=ot.reduce((a,z)=>a+(schemeFor(z.s,m).mode==="persen"?0:z.v),0),per=ot.reduce((a,z)=>a+z.v,0)-bul,mz=gaji.find(z=>z.s.mgr);if(mz)mz.v=(om-bul)*(+(ov.g??mz.s.val)||0)/100-per}
+ const ov=(cfg().bh||{})[m]||{},gaji=S.staff.map(x=>{const sc=x.mgr?x:schemeFor(x,m),wk=x.mgr||workedIn(x.id,m);return{s:x,wk,v:x.mgr?(om-oth)*(+(ov.g??x.val)||0)/100:!wk?0:sc.mode==="persen"?(rs.filter(r=>r.emp===x.id).reduce((a,r)=>a+rev(r),0)*(+(sc.pp??sc.val)||0)+sv.filter(z=>z.emp===x.id).reduce((a,z)=>a+ +z.amt,0)*(+sc.ps||0))/100:sc.mode==="campur"?campur(sc,x.id,rs,sv):(+sc.val||0)}});
+ const mx=gaji.find(z=>z.s.mgr);if(mx){const t=+(ov.g??mx.s.val)||0;mx.fee=gaji.reduce((a,z)=>{if(z.s.mgr||!z.wk)return a;const sc=schemeFor(z.s,m);const l=rs.filter(r=>r.emp===z.s.id).reduce((b,r)=>b+rev(r),0),o=sv.filter(y=>y.emp===z.s.id).reduce((b,y)=>b+ +y.amt,0);if(sc.mode!=="persen")return a+Math.max(0,(l+o)*t/100-(sc.mode==="campur"?campur(sc,z.s.id,rs,sv):(+sc.val||0)));return a+(l*Math.max(0,t-(+(sc.pp??sc.val)||0))+o*Math.max(0,t-(+sc.ps||0)))/100},0);mx.v+=mx.fee}
  const g=gaji.reduce((a,x)=>a+x.v,0),bersih=om-pe,sisa=bersih-g,mg=S.staff.find(x=>x.mgr),gm=mg?(gaji.find(z=>z.s.id===mg.id)||{v:0}).v:0,ravi=ov.total!=null?ov.total-gm:sisa*(ov.own!=null?+ov.own:(mg&&mg.own!=null?+mg.own:15))/100,op=sisa?Math.round(ravi/sisa*1000)/10:0;
  return{ov,om,rbase:om-oth,q,c,pe,g,gaji,lay:om-sv.reduce((a,x)=>a+ +x.amt,0),svc:sv.reduce((a,x)=>a+ +x.amt,0),kotor:om,bersih,sisa,op,ravi,bangkit:sisa-ravi,kasir:bersih-q,rs,sv,ex};
 }
@@ -239,7 +242,7 @@ function bagi(s){const mg=MG(),n=mg?esc(mg.name):"Pengelola";
  const r=(a,b,B,c)=>`<tr><td>${B?"<b>"+a+"</b>":a}${c?`<div class="mu">${c}</div>`:""}</td><td>${B?"<b>"+rp(b)+"</b>":rp(b)}</td></tr>`,h=t=>`<div class="mu sh" style="margin:14px 0 2px;font-weight:600">${t}</div>`;
  return `<div class="g"><div class="st"><span>Total ${n}</span><b>${rp(rtot(s))}</b></div><div class="st"><span>Bangkit (Admin)</span><b>${rp(s.bangkit)}</b></div><div class="st"><span>Laba kotor</span><b>${rp(s.kotor)}</b></div><div class="st"><span>Laba bersih</span><b>${rp(s.bersih)}</b></div><div class="st"><span>Uang di QRIS</span><b>${rp(s.q)}</b></div><div class="st"><span>Uang di kasir</span><b>${rp(s.kasir)}</b></div></div>
  ${h("1. Pemasukan")}<table class="rk">${r("Pemasukan layanan",s.lay,0,"potong, keramas, cukur jenggot, produk")}${r("Servis lain",s.svc)}${r("Laba kotor",s.kotor,1)}${r("Pengeluaran",-s.pe)}${r("Laba bersih",s.bersih,1)}</table>
- ${h("2. Pembagian")}<table class="rk">${s.gaji.map(x=>r("Gaji "+esc(x.s.name),x.v,0,gajiTxt(x.s,s.ov))).join("")}${r("Sisa untuk dibagi",s.sisa,1,"laba bersih − gaji")}${r(n+" "+s.op+"%",s.ravi)}${r("Bangkit "+(100-s.op)+"%",s.bangkit)}${r("Total "+n+" (gaji + "+s.op+"%)",rtot(s),1)}${r("Total Bangkit",s.bangkit,1)}</table>
+ ${h("2. Pembagian")}<table class="rk">${s.gaji.map(x=>r("Gaji "+esc(x.s.name),x.v,0,gajiTxt(x.s,s.ov)+(x.fee?" + "+rp(x.fee)+" jatah dari hasil karyawan":""))).join("")}${r("Sisa untuk dibagi",s.sisa,1,"laba bersih − gaji")}${r(n+" "+s.op+"%",s.ravi)}${r("Bangkit "+(100-s.op)+"%",s.bangkit)}${r("Total "+n+" (gaji + "+s.op+"%)",rtot(s),1)}${r("Total Bangkit",s.bangkit,1)}</table>
  ${h("3. Posisi uang")}<table class="rk">${r("Uang di QRIS",s.q)}${r("Uang di kasir",s.kasir,0,"laba bersih − QRIS")}</table>`}
 function svList(s){const r=s.sv.sort((a,b)=>a.date.localeCompare(b.date));return `<div class="card"><h2>Servis Lain (diinput karyawan)</h2><div class="w"><table><tr><th>Tanggal</th><th>Keterangan</th><th>Oleh</th><th>Via</th><th>Nominal</th></tr>${r.map(x=>`<tr><td>${dm(x.date)}</td><td style="text-align:left">${esc(x.ket)}</td><td>${esc((staff(x.emp)||{}).name||"-")}</td><td>${x.method}</td><td>${rp(x.amt)}</td></tr>`).join("")||'<tr><td colspan="5" class="mu">Belum ada</td></tr>'}<tfoot><tr><td colspan="4">TOTAL</td><td>${rp(s.svc)}</td></tr></tfoot></table></div></div>`}
 function dayTable(){const A=adm(),rs=inM(S.reports,month).filter(r=>(A||r.emp===R.emp)&&(!fe||r.emp===fe)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.emp).localeCompare(String(b.emp))),
@@ -259,17 +262,11 @@ function charts(m){const y=m.slice(0,4),ms=MS(y).map(stats),dm=[...new Set(inM(S
  <div class="card"><h2>Performa Karyawan ${mn(m)}</h2>${em.length?hb(em):'<div class="mu">Belum ada karyawan</div>'}</div>`}
 let editId="";
 const toast=m=>{let e=$("toast");if(!e){e=document.createElement("div");e.id="toast";e.style.cssText="position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:9;max-width:90%";document.body.appendChild(e)}e.textContent=m;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2500)};
-const gajiTxt=(x,ov)=>x.mgr?(ov&&ov.total!=null?"penyesuaian manual bulan ini":((ov&&ov.g!=null?ov.g:x.val)+"% dari hasil potongan sendiri + kepemilikan "+((ov&&ov.own!=null?ov.own:x.own)??15)+"%")):x.mode==="persen"?"pangkas "+(x.pp??x.val)+"% · servis lain "+(x.ps??0)+"%":rp(x.val)+" / bulan";
+const gajiTxt=(x,ov)=>x.mgr?(ov&&ov.total!=null?"penyesuaian manual bulan ini":((ov&&ov.g!=null?ov.g:x.val)+"% dari hasil potongan sendiri + kepemilikan "+((ov&&ov.own!=null?ov.own:x.own)??15)+"%")):x.mode==="persen"?"pangkas "+(x.pp??x.val)+"% · servis lain "+(x.ps??0)+"%":x.mode==="campur"?rp(x.val)+" / bulan + "+(x.pp||0)+"% cukur & keramas + "+(x.ps||0)+"% servis lain":rp(x.val)+" / bulan";
 const editForm=x=>{const id=x.id,pm=x.mode==="persen",sh=(a,b)=>`document.getElementById('${a}_${id}').style.display=this.value==='persen'?'${b?"none":""}':'${b?"":"none"}'`;
  return `<label>Nama</label><input id="en_${id}" value="${esc(x.name)}">${x.mgr?`<div class="two"><div><label>Gaji % dari laba kotor</label><input id="ev_${id}" type="number" value="${x.val}"></div><div><label>Kepemilikan % dari sisa laba</label><input id="eo_${id}" type="number" value="${x.own??15}"></div></div>`
- :`<label>Sistem gaji</label><select id="em_${id}" onchange="${sh("bp",0)};${sh("bb",1)}"><option value="persen" ${pm?"selected":""}>Persen</option><option value="bulanan" ${pm?"":"selected"}>Bulanan (Rp)</option></select>
- <div id="bp_${id}" class="two" style="${pm?"":"display:none"}"><div><label>Pangkas / layanan harian (%)</label><input id="epp_${id}" type="number" value="${x.pp??x.val??0}"></div><div><label>Servis lain / semir (%)</label><input id="eps_${id}" type="number" value="${x.ps??0}"></div></div>
- <div id="bb_${id}" style="${pm?"display:none":""}"><label>Gaji bulanan (Rp)</label><input id="ev_${id}" type="number" value="${pm?0:x.val}"></div>`}
+ :`<label>Sistem gaji</label><select id="em_${id}" onchange="pickMode('${id}',this.value)"><option value="persen" ${pm?"selected":""}>Persen</option><option value="bulanan" ${x.mode==="bulanan"?"selected":""}>Bulanan (Rp)</option><option value="campur" ${x.mode==="campur"?"selected":""}>Bulanan + Persen</option></select>
+ <div id="bp_${id}" class="two" style="${x.mode==="bulanan"?"display:none":""}"><div><label>Pangkas / layanan (%) · Bulanan + Persen: cukur & keramas</label><input id="epp_${id}" type="number" value="${x.pp??x.val??0}"></div><div><label>Servis lain / semir (%)</label><input id="eps_${id}" type="number" value="${x.ps??0}"></div></div>
+ <div id="bb_${id}" style="${x.mode==="persen"?"display:none":""}"><label>Gaji bulanan (Rp)</label><input id="ev_${id}" type="number" value="${pm?0:x.val}"></div>`}
  ${isPeng()?credField("ec_"+id,x.pt||"sandi"):'<div class="mu" style="margin-top:12px">🔒 Sandi hanya bisa diubah oleh Pengelola.</div>'}<button class="p" style="margin-top:10px;width:100%" onclick="saveEdit('${id}')">Simpan Perubahan</button>`};
-async function saveEdit(id){const x=staff(id),n=$("en_"+id).value.trim();if(!n)return toast("Nama tidak boleh kosong");const o={name:n},cr=isPeng()?readCred("ec_"+id):{t:"sandi",v:""};if(cr.v&&!credOK(cr.t,cr.v))return toast("Sandi minimal 4 angka/huruf atau 4 titik pola");
- if(x.mgr){o.val=+$("ev_"+id).value||0;o.own=+$("eo_"+id).value||0}else{const m=$("em_"+id).value;o.mode=m;if(m==="persen"){o.pp=+$("epp_"+id).value||0;o.ps=+$("eps_"+id).value||0;o.val=o.pp}else o.val=+$("ev_"+id).value||0}
- if(!x.mgr){const old={mode:x.mode,val:x.val,pp:x.pp,ps:x.ps},ch=old.mode!==o.mode||+old.val!==+o.val||+(old.pp||0)!==+(o.pp||0)||+(old.ps||0)!==+(o.ps||0),cm=td().slice(0,7);if(ch&&!(x.sh||[]).some(e=>e.u===cm))o.sh=[...(x.sh||[]),{u:cm,...old}]}
- if(cr.v){o.pw=await hs(cr.v);o.pt=cr.t}logAct("Ubah data karyawan: "+n);await upd("staff",id,o);editId="";toast("Tersimpan ✓")}
-const offDay=d=>{const h=S.holidays.find(x=>x.date===d);if(h)return h.ket||"Libur";return (cfg().lw||[]).includes(new Date(d+"T00:00:00").getDay())?"Libur mingguan":""};
-const stl=x=>({hadir:"Hadir",izin:"Izin",sakit:"Sakit",alpha:"Alpha"}[x]||"-");
-const lateMin=x=>{if(x.st!=="hadir"||!x.in)return 0;const sh=shiftOf(x.emp,x.date),[a,b]=(sh?sh.s:(cfg().jb||"10:00")).split(
+async function saveEdit(id){const x=staff(id),n=$("en_"+id).value.trim();if(!n)ret
