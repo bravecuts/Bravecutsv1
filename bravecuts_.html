@@ -1,7 +1,18 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.json">
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.error("Service Worker registration failed:", error);
+    });
+  });
+}
+</script>
 <title>bravecuts_</title>
+<meta name="claude:search" content="Aplikasi manajemen barbershop berbahasa Indonesia dengan kasir, pembayaran cash dan QRIS, stok barang, pengeluaran, absensi, dan rekap laporan. Tampilan bertema hijau tua untuk dipakai di ponsel. Mirip aplikasi POS atau kasir sederhana untuk usaha pangkas rambut.">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f2f4ef;--sf:#fff;--tx:#14231a;--mu:#6b7a6f;--bd:#dde3da;--ac:#17301e;--ac2:#2f6b45;--on:#fff;--yl:#eaf0e6;--wn:#b7791f}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1510;--sf:#141f18;--tx:#eef2ea;--mu:#9fb0a4;--bd:#25352b;--ac:#dfe0d0;--ac2:#7fb28f;--on:#14231a;--yl:#1a2a20;--wn:#e5b94e}}
@@ -135,7 +146,7 @@ header{display:none}
 .svt.add{align-items:center;justify-content:center;border-style:dashed;color:var(--mu)}
 #kbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--sf);border-top:1px solid var(--bd);box-shadow:0 -6px 20px rgba(0,0,0,.08)}#kbar b{font-size:22px;display:block}#kbar button.p{padding:14px 30px;font-size:16px;border-radius:14px}#kbar button:disabled{opacity:.4}
 .sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:flex;align-items:flex-end}.sheetp{width:100%;max-height:92vh;overflow:auto;background:var(--sf);border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));animation:slideUp .3s ease both}
-@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}.sheetp.still{animation:none}
 .kt2{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:6px 0 12px}.qc{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.qc button{padding:8px 12px}
 .hlr td{background:color-mix(in srgb,#f59e0b 28%,transparent)}
 button,a,input,select,label,.svt,.chip{touch-action:manipulation}*{-webkit-tap-highlight-color:transparent}
@@ -143,8 +154,21 @@ button,a,input,select,label,.svt,.chip{touch-action:manipulation}*{-webkit-tap-h
 </style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Mr+Dafoe&display=swap" rel="stylesheet"></head><body>
 <img id="hl" alt="" hidden><div id="who"></div>
 <nav id="nav"></nav><main id="app">Memuat…</main><div id="bar"></div><div id="splash"><div><img id="spl" alt="Brave Cuts"><div class="spt">BRAVE CUTS</div><div class="sps">EST. 2025</div><div class="spbar"><i></i></div></div></div>
+<div id="authGate" style="display:none;position:fixed;inset:0;z-index:1000;background:var(--bg);padding:24px;align-items:center;justify-content:center">
+ <form id="cloudLogin" class="card" style="width:min(100%,390px);margin:auto" autocomplete="on">
+  <div style="text-align:center;margin:8px 0 20px"><img src="" id="authLogo" alt="Brave Cuts" style="width:110px;height:110px;object-fit:contain"><h2 style="font-size:22px;margin:8px 0">Brave Cuts</h2><div class="mu">Masuk ke database online</div></div>
+  <label for="cloudEmail">Email akun</label><input id="cloudEmail" type="email" autocomplete="username" required placeholder="email@contoh.com">
+  <label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" required placeholder="Password Supabase">
+  <button class="p" id="cloudSubmit" type="submit" style="width:100%;margin-top:16px">Masuk</button>
+  <p id="cloudMessage" class="mu" style="margin:12px 0 0;text-align:center">Gunakan akun yang dibuat di Supabase. Jangan bagikan password.</p>
+ </form>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
+const SUPABASE_URL = "https://crzmozyiouqrldmyakin.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable__7CoDgQ4W1-MVuEKAvMkAg_CQzP7kn_";
+let supa = null, cloudReady = false, cloudStarting = false;
 const $=id=>document.getElementById(id),rp=n=>"Rp "+Math.round(n||0).toLocaleString("id-ID"),
 esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),
 td=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)},
@@ -276,7 +300,7 @@ function collapsify(){const hid=UI.hid=UI.hid||{};document.querySelectorAll("#ap
  const ti=h.textContent.trim(),k=tab+":"+ti.replace(/\s*\d{4}(-\d\d)?\s*$/,""),ar=document.createElement("span");ar.style.cssText="margin-left:8px;color:var(--mu);font-size:13px";h.style.cursor="pointer";h.appendChild(ar);
  const ap=hide=>{body.forEach(x=>x.style.display=hide?"none":"");ar.textContent=hide?"▸":"▾"};let cur=k in hid?hid[k]:HIDE_DEF.test(ti);ap(cur);
  h.onclick=()=>{cur=!cur;hid[k]=cur;saveUI();ap(cur)}})}
-async function exportXls(){const dl=await claude.use("downloads");if(!dl||typeof XLSX==="undefined")return toast("Ekspor tidak tersedia di tampilan ini");
+async function exportXls(){if(typeof XLSX==="undefined")return toast("Pustaka Excel belum tersedia");
  try{const m=month,z=stats(m),y=m.slice(0,4),W=XLSX.utils.book_new(),A=(n,a)=>XLSX.utils.book_append_sheet(W,XLSX.utils.aoa_to_sheet(a),n),mg=MG(),nm=mg?mg.name:"Pengelola",nmx=x=>(staff(x)||{}).name||"-";
  A("Rekap",[["LAPORAN BULANAN BRAVE CUTS",mn(m)],[],["Pemasukan layanan",z.lay],["Servis lain",z.svc],["LABA KOTOR",z.kotor],["Pengeluaran",z.pe],["LABA BERSIH",z.bersih],[],...z.gaji.map(x=>["Gaji "+x.s.name,x.v]),["Sisa untuk dibagi",z.sisa],[nm+" "+z.op+"%",z.ravi],["Bangkit "+(100-z.op)+"%",z.bangkit],["TOTAL "+nm,rtot(z)],["TOTAL Bangkit",z.bangkit],[],["Uang di QRIS",z.q],["Uang di kasir",z.kasir]]);
  const rs=inM(S.reports,m).sort((a,b)=>a.date.localeCompare(b.date));
@@ -285,7 +309,7 @@ async function exportXls(){const dl=await claude.use("downloads");if(!dl||typeof
  A("Servis Lain",[["Tanggal","Keterangan","Oleh","Via","Nominal"],...z.sv.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.ket,nmx(x.emp),x.method,+x.amt]),["TOTAL","","","",z.svc]]);
  A("Absensi",[["Tanggal","Karyawan","Masuk","Pulang","Status"],...inM(S.att,m).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,nmx(x.emp),x.in||"",x.out||"",stl(x.st)])]);
  A("Tahunan "+y,[["Bulan","Laba kotor","Laba bersih",nm,"Bangkit"],...MS(y).map(stats).map((q,i)=>[BLN[i],q.kotor,q.bersih,rtot(q),q.bangkit])]);
- const out=XLSX.write(W,{type:"array",bookType:"xlsx"});await dl.save({filename:"Laporan-BraveCuts-"+m+".xlsx",data:new Uint8Array(out)})}catch(e){if(!e||e.code!=="declined")toast("Ekspor gagal")}}
+ const out=XLSX.write(W,{type:"array",bookType:"xlsx"});const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Laporan-BraveCuts-"+m+".xlsx";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}catch(e){if(!e||e.code!=="declined")toast("Ekspor gagal")}}
 let scr="pick",ly=0;addEventListener("scroll",()=>{const y=scrollY,h=document.querySelector("header");if(h)h.classList.toggle("hid",y>ly&&y>70);ly=y},{passive:true});
 const tm=e=>{e.stopPropagation();const d=$("dd");d.style.display=d.style.display==="flex"?"none":"flex"};
 document.addEventListener("click",e=>{const d=$("dd");if(d&&!e.target.closest("#dd"))d.style.display="none"});
@@ -402,9 +426,9 @@ const markSent=()=>{const w=window._wa||{};set("wasent",td()+"_"+(w.key||"kasir"
 const sendWA=()=>{const w=window._wa||{};if(!w.num)return toast("Nomor WhatsApp Ravi belum diatur");const o=window.open("https://wa.me/"+w.num+"?text="+encodeURIComponent(w.msg),"_blank");if(!o)toast("WhatsApp tidak terbuka. Tap Salin teks lalu kirim manual")};
 const copyWA=()=>{const m=(window._wa||{}).msg||"";const fb=()=>{const t=$("wam");if(t){t.select();try{document.execCommand("copy");toast("Tersalin ✓")}catch(e){toast("Salin manual dari kotak teks")}}};try{navigator.clipboard.writeText(m).then(()=>toast("Tersalin ✓")).catch(fb)}catch(e){fb()}};
 const vfCell=x=>(x.fi||x.fo||x.nf||x.vf)?(x.vf==="ok"?'<b style="color:#16a34a">✓</b>':x.vf==="no"?'<b style="color:#dc2626">✘</b>':R&&R.role==="adm"&&R.emp?`<button class="s" onclick="verAtt('${x.id}','ok')">✔</button> <button class="s" onclick="verAtt('${x.id}','no')">✘</button>`:'<span class="mu">menunggu</span>'):'<span class="mu">–</span>';
-function verAtt(id,v){if(!(R&&R.role==="adm"&&R.emp))return toast("Hanya Pengelola yang bisa verifikasi");logAct("Verifikasi absensi "+dsc("att",id)+": "+(v==="ok"?"valid":"ditolak"));(db.collection("attph").doc(id).delete(),upd("att",id,{vf:v,vby:R.emp,fi:"",fo:""}));toast(v==="ok"?"Terverifikasi ✓":"Ditolak")}
-async function cleanLogs(){if(!db)return;const old=S.log.filter(x=>x.ts&&Date.now()-new Date(x.ts)>2592e6).slice(0,120);for(const x of old){try{await db.collection("log").doc(x.id).delete()}catch(e){}}}
-async function cleanPhotos(){if(!db)return;const old=S.att.filter(x=>x.fi||x.fo||x.nf).slice(0,60);for(const x of old){try{await upd("att",x.id,{fi:"",fo:"",nf:false});db.collection("attph").doc(x.id).delete()}catch(e){}}}
+function verAtt(id,v){if(!(R&&R.role==="adm"&&R.emp))return toast("Hanya Pengelola yang bisa verifikasi");logAct("Verifikasi absensi "+dsc("att",id)+": "+(v==="ok"?"valid":"ditolak"));upd("att",id,{vf:v,vby:R.emp});toast(v==="ok"?"Terverifikasi ✓":"Ditolak")}
+async function cleanLogs(){return}
+async function cleanPhotos(){return}
 const isPeng=()=>R&&R.role==="adm"&&!!R.emp;
 const PT={pin:"PIN (angka)",pola:"Pola",sandi:"Kata sandi"};
 let padOn=null,forgot=0,aTab="r",wkOff=0,nTab="p";
@@ -483,9 +507,9 @@ const prDisc=()=>{try{PR.dev&&PR.dev.gatt.disconnect()}catch(e){}PR={dev:null,ch
 const setPaper=v=>cset({pw:+v});
 const kCount=()=>Object.keys(K.it).filter(k=>K.it[k]>0).length+((+K.amt)?1:0);
 const kBar=n=>`<div id="kbar">${kBarIn(n)}</div>`;
-function kPay(){K.tid=K.tid||newTid();if(R&&R.role==="emp")K.emp=R.emp;if(!K.emp)return toast("Pilih pencukur dulu");if(!kCount())return toast("Pilih layanan dulu");if(+K.amt&&!(K.ket||"").trim())return toast("Isi keterangan servis lain");K.pay=true;kSheetUpd()}
+function kPay(){K.tid=K.tid||newTid();if(R&&R.role==="emp")K.emp=R.emp;if(!K.emp)return toast("Pilih pencukur dulu");if(!kCount())return toast("Pilih layanan dulu");if(+K.amt&&!(K.ket||"").trim())return toast("Isi keterangan servis lain");K.pay=true;K.anim=true;kSheetUpd()}
 const kChg=()=>{const e=document.getElementById("kchg");if(!e)return;const t=kT(),c=+K.cash||0;e.textContent=c?(c>=t?"Kembalian "+rp(c-t):"Kurang "+rp(t-c)):""};
-function paySheet(){const t=kT();return `<div class="sheetbg" onclick="if(!K.saving){K.pay=false;kSheetUpd()}"><div class="sheetp" onclick="event.stopPropagation()"><div class="row"><b>Pembayaran</b><button class="s" ${K.saving?"disabled":""} onclick="K.pay=false;kSheetUpd()">✕</button></div><div class="kt2">${rp(t)}</div>
+function paySheet(){const t=kT(),an=K.anim;K.anim=false;return `<div class="sheetbg" onclick="if(!K.saving){K.pay=false;kSheetUpd()}"><div class="sheetp${an?"":" still"}" onclick="event.stopPropagation()"><div class="row"><b>Pembayaran</b><button class="s" ${K.saving?"disabled":""} onclick="K.pay=false;kSheetUpd()">✕</button></div><div class="kt2">${rp(t)}</div>
  <div class="two"><button class="${K.m==="cash"?"p":""}" onclick="K.m='cash';kSheetUpd()">💵 Cash</button><button class="${K.m==="qris"?"p":""}" onclick="K.m='qris';kSheetUpd()">📱 QRIS</button></div>
  ${K.m==="cash"?`<label>Uang diterima (opsional)</label><div class="qc"><button onclick="K.cash=${t};kSheetUpd()">Uang pas</button>${[20000,50000,100000].filter(v=>v>=t).map(v=>`<button onclick="K.cash=${v};kSheetUpd()">${rp(v)}</button>`).join("")}</div><input type="number" inputmode="numeric" value="${K.cash||""}" oninput="K.cash=this.value;kChg()" placeholder="Rp"><div class="mu" id="kchg" style="margin-top:6px">${+K.cash?(+K.cash>=t?"Kembalian "+rp(+K.cash-t):"Kurang "+rp(t-+K.cash)):""}</div>`:""}
  <div class="two" style="margin-top:8px"><div><label>Nama (opsional)</label><input value="${esc(K.nama)}" oninput="K.nama=this.value" placeholder="mis. Budi"></div><div><label>No. WA (opsional)</label><input inputmode="tel" value="${esc(K.wa||"")}" oninput="K.wa=this.value" placeholder="08xxxxxxxxxx"></div></div>
@@ -520,11 +544,56 @@ async function geoCheck(){const c=cfg(),p=await getPos2(),rad=+c.grad||100;
  const d=distM(p.lat,p.lng,c.glat,c.glng);if(d>rad)return{block:1,msg:"Kamu sekitar "+Math.round(d)+" m dari barber. Absen hanya bisa dalam radius "+rad+" m."};
  return{loc:{lk:"ok",lat:p.lat,lng:p.lng,dist:Math.round(d)}}}
 function sched(){clearTimeout(t);const w=Math.max(120,lastTouch+450-Date.now(),tabAt+1000-Date.now());t=setTimeout(()=>{const a=document.activeElement;if(padOn||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest("#app")&&a.type!=="file")){return sched()}render()},w)}
-async function init(){
- try{const c=await claude.use("db");if(!c)throw 0;db=c}catch(e){$("app").innerHTML='<div class="card">Database tidak tersedia. Buka halaman ini lewat akun Claude yang sudah diundang.</div>';return}
- COLS.forEach(c=>db.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{}));
- sched();
+async function cloudGate(message){
+ const g=$("authGate"),m=$("cloudMessage");if(m&&message)m.textContent=message;
+ if(g)g.style.display="flex";
+ const logo=$("authLogo");if(logo)logo.src=LOGO;
 }
+function hideCloudGate(){const g=$("authGate");if(g)g.style.display="none"}
+function makeDbAdapter(client){
+ const rowDoc=(id,row)=>({id,data:()=>row.data||{},exists:!!row});
+ return {collection(name){
+  return {
+   onSnapshot(callback,error){
+    let active=true,channel;
+    const load=async()=>{const {data,error}=await client.from("app_data").select("doc_id,data").eq("collection_name",name);if(error){if(error)errorFn(error);return}
+      if(!active)return;callback({docs:(data||[]).map(r=>({id:r.doc_id,data:()=>r.data||{}}))});};
+    const errorFn=error||(()=>{});load();
+    channel=client.channel("bc-"+name+"-"+Math.random().toString(36).slice(2)).on("postgres_changes",{event:"*",schema:"public",table:"app_data",filter:"collection_name=eq."+name},()=>load()).subscribe();
+    return {unsubscribe(){active=false;client.removeChannel(channel)}};
+   },
+   doc(id){return {
+    async set(value){const {error}=await client.from("app_data").upsert({collection_name:name,doc_id:String(id),data:value||{},updated_at:new Date().toISOString()},{onConflict:"collection_name,doc_id"});if(error)throw error;},
+    async update(value){const {data,error}=await client.from("app_data").select("data").eq("collection_name",name).eq("doc_id",String(id)).maybeSingle();if(error)throw error;if(!data)throw new Error("Data tidak ditemukan");const {error:e}=await client.from("app_data").update({data:{...(data.data||{}),...(value||{})},updated_at:new Date().toISOString()}).eq("collection_name",name).eq("doc_id",String(id));if(e)throw e;},
+    async delete(){const {error}=await client.from("app_data").delete().eq("collection_name",name).eq("doc_id",String(id));if(error)throw error;},
+    async get(){const {data,error}=await client.from("app_data").select("data").eq("collection_name",name).eq("doc_id",String(id)).maybeSingle();if(error)throw error;return {exists:!!data,data:()=>data?.data||{}};}
+   };},
+   async add(value){const id=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);await this.doc(id).set(value);return {id};}
+  };
+ }};
+}
+async function init(){
+ if(cloudStarting)return;cloudStarting=true;
+ if(!window.supabase||!window.supabase.createClient){cloudGate("Pustaka Supabase gagal dimuat. Periksa koneksi internet lalu muat ulang.");cloudStarting=false;return}
+ if(SUPABASE_URL.includes("ISI_")||SUPABASE_ANON_KEY.includes("ISI_")){cloudGate("Konfigurasi belum diisi. Isi Project URL dan Publishable/anon key Supabase pada file HTML.");cloudStarting=false;return}
+ try{
+  supa=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const {data:{session},error}=await supa.auth.getSession();if(error)throw error;
+  if(!session){cloudGate("Masuk memakai email dan password yang sudah dibuat di Supabase.");cloudStarting=false;return}
+  db=makeDbAdapter(supa);cloudReady=true;hideCloudGate();
+  COLS.forEach(c=>db.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({id:d.id,...d.data()}));sched()},e=>console.error("Realtime "+c,e)));
+  sched();
+  // Data lama dipertahankan; tidak ada impor/penghapusan otomatis saat startup.
+  supa.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){cloudReady=false;R=null;try{localStorage.removeItem("bc_role")}catch(e){}cloudGate("Sesi database berakhir. Silakan masuk kembali.");} });
+ }catch(e){console.error(e);cloudGate("Tidak dapat terhubung ke Supabase: "+(e.message||"periksa URL, key, dan pengaturan database"));}
+ cloudStarting=false;
+}
+$("cloudLogin").addEventListener("submit",async e=>{e.preventDefault();const b=$("cloudSubmit"),m=$("cloudMessage");b.disabled=true;b.textContent="Memeriksa…";m.textContent="Menghubungkan ke database…";
+ try{if(!supa)supa=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);const {error}=await supa.auth.signInWithPassword({email:$("cloudEmail").value.trim(),password:$("cloudPassword").value});if(error)throw error;cloudStarting=false;await init();}
+ catch(err){m.textContent="Gagal masuk: "+(err.message||"periksa email dan password");}
+ finally{b.disabled=false;b.textContent="Masuk";}
+});
+
 const set=(c,id,d)=>(id?db.collection(c).doc(id).set(d):db.collection(c).add(d));
 const upd=(c,id,d)=>db.collection(c).doc(id).update(d);
 const del=(c,id)=>{const b=event.currentTarget;if(!b.dataset.t)b.dataset.t=b.textContent;if(b.dataset.s!=="1"){b.dataset.s="1";b.textContent="Yakin? Tap lagi";setTimeout(()=>{b.dataset.s="";b.textContent=b.dataset.t},3000);return}logAct("Menghapus "+dsc(c,id));db.collection(c).doc(id).delete()};
@@ -550,12 +619,12 @@ function login(){
 async function doLogin(){const ty=lg==="owner"?(cfg().apt||"pin"):((staff(lg)||{}).pt||"sandi"),v=credVal("lp",ty),key=lg==="owner"?"owner":lg,li=lockInfo(key);
  if(li.locked||li.wait>0){if(ty==="pola")padReset("lp");return toast(lockMsg(li))}
  const bad=async()=>{if(ty==="pola")padReset("lp");const r=await lockFail(key);toast(r.locked?"Akun dikunci. Hubungi Admin.":r.wait?"Salah "+r.n+"×. Tunggu "+(r.wait>=60?Math.ceil(r.wait/60)+" menit":r.wait+" detik"):(ty==="pola"?"Pola salah":ty==="pin"?"PIN salah":"Sandi salah")+" ("+r.n+"/3)")};
- if(lg==="owner"){const ok=cfg().apw?(await hs(v))===cfg().apw:v===(cfg().pin||"1234");if(!ok)return bad();lockClear(key);R={role:"adm"};tab="home";save();render();return}
+ if(lg==="owner"){const ok=cfg().apw?(await hs(v))===cfg().apw:v===(cfg().pin||"112025");if(!ok)return bad();lockClear(key);R={role:"adm"};tab="home";save();render();return}
  const x=staff(lg);if(!x)return;if(!x.pw){if(ty==="pola")padReset("lp");return toast("Sandi belum diatur. Minta Pengelola mengaturnya.")}if(await hs(v)!==x.pw)return bad();
  lockClear(key);R=x.mgr?{role:"adm",emp:lg}:{role:"emp",emp:lg};tab="home";save();render()}
 function save(){try{localStorage.setItem("bc_role",JSON.stringify(R))}catch(e){}}
 async function goE_old(){const v=$("le").value,x=staff(v);if(!v)return;if(!x.pw)return toast("Password belum diatur. Minta pengelola mengaturnya.");if(await hs($("lp").value)!==x.pw)return toast("Password salah");R=x.mgr?{role:"adm",emp:v}:{role:"emp",emp:v};tab=x.mgr?"dash":"harian";save();render()}
-function goA(){if($("pin").value!==(cfg().pin||"1234"))return toast("PIN salah");R={role:"adm"};tab="dash";save();render()}
+function goA(){if($("pin").value!==(cfg().pin||"112025"))return toast("PIN salah");R={role:"adm"};tab="dash";save();render()}
 function out(){R=null;scr="pick";lg="";lgr="";try{localStorage.removeItem("bc_role")}catch(e){}render()}
 const IC={out:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="m16 8 4 4-4 4M20 12H9"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',pin:'<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',palette:'<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/>',type:'<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v.01M18 14v.01"/>',home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',chart:'<path d="M3 3v18h18"/><path d="M7 15v3M12 9v9M17 5v13"/>',note:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',scissors:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',box:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.6 0 4.5 1.8 4.5 4.5"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',sliders:'<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',clip:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>',check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'};
 const ic=(n,z=24)=>`<svg viewBox="0 0 24 24" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n]||""}</svg>`;
@@ -716,5 +785,5 @@ const svSave=L=>cset({svc:L}).then(()=>toast("Tersimpan ✓"));
 const saveSvc=()=>svSave(svEd());
 const togSvc=i=>{const L=svEd();L[i].h=!L[i].h;svSave(L)};
 function addSvc(){const n=$("nsn").value.trim();if(!n)return toast("Isi nama layanan");const L=svEd();L.push({k:"x"+Date.now().toString(36),l:n,p:+$("nsp").value||0,h:false});svSave(L)}
-applyUI();init();window.addEventListener("error",e=>{try{toast("Ada kendala kecil, tampilan dimuat ulang")}catch(x){}});window.addEventListener("unhandledrejection",e=>{console.warn(e.reason)});setTimeout(()=>{const sp=document.getElementById("splash");if(sp){sp.classList.add("off");setTimeout(()=>sp.remove(),800)}},2000);setTimeout(runImport,3000);setTimeout(cleanPhotos,5000);setTimeout(cleanLogs,8000);
+applyUI();init();window.addEventListener("error",e=>{try{toast("Ada kendala kecil, tampilan dimuat ulang")}catch(x){}});window.addEventListener("unhandledrejection",e=>{console.warn(e.reason)});setTimeout(()=>{const sp=document.getElementById("splash");if(sp){sp.classList.add("off");setTimeout(()=>sp.remove(),800)}},2000);
 </script></body></html>
